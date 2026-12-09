@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.layout
 import io.github.composefluent.FluentTheme
 import io.github.composefluent.darkColors
 import kotlinx.coroutines.delay
@@ -45,12 +46,22 @@ class FluentScrollbarTest {
                 this.scrollOffset = scrollOffset.coerceIn(0.0, contentSize - viewportSize)
             }
         }
+        var thumbMeasurements = 0
+        val observeThumbLayout = Modifier.layout { measurable, constraints ->
+            thumbMeasurements++
+            val thumb = measurable.measure(constraints)
+            layout(thumb.width, thumb.height) { thumb.place(0, 0) }
+        }
         val scene = ImageComposeScene(if (vertical) 80 else 240, if (vertical) 240 else 80,
             coroutineContext = coroutineContext) {
             FluentTheme(colors = darkColors()) {
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    Scrollbar(vertical, adapter, colors = ScrollbarColors(
-                        Color.White, Color.White, Color.White, Color.White, Color.Red))
+                    Scrollbar(
+                        vertical,
+                        adapter,
+                        modifier = observeThumbLayout,
+                        colors = ScrollbarColors(Color.White, Color.White, Color.White, Color.White, Color.Red)
+                    )
                 }
             }
         }
@@ -89,11 +100,14 @@ class FluentScrollbarTest {
         try {
             frames(100.milliseconds)
             assertEquals(2 to false, sample(), "Idle thumb and arrows")
+            val idleMeasurements = thumbMeasurements
+            assertTrue(idleMeasurements > 0, "The thumb layout is observed")
             pointer(PointerEventType.Move, 7f, 40f)
             frames(150.milliseconds)
             assertEquals(2 to false, sample(), "Hover must wait for the original 500 ms delay")
             frames(700.milliseconds)
             assertEquals(6 to true, sample(), "Expanded thumb and arrows")
+            assertEquals(idleMeasurements, thumbMeasurements, "Hover expansion must not measure the thumb again")
             adapter.scrollTo(300.0)
             frames(50.milliseconds)
             scene.sendPointerEvent(PointerEventType.Scroll,
