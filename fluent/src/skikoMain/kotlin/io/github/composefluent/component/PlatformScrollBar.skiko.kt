@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import io.github.composefluent.animation.FluentDuration
 import io.github.composefluent.animation.FluentEasing
 import kotlinx.coroutines.delay
@@ -68,17 +69,20 @@ internal actual fun PlatformScrollBar(
         }
     }
 
-    // Keep State; avoid per-frame ScrollbarStyle allocation / composition from thickness lerp.
     val animationFraction = animateFloatAsState(
         targetValue = if (isThicknessHighLight) 1f else 0f,
         animationSpec = tween(FluentDuration.ShortDuration, easing = FluentEasing.FastInvokeEasing),
         label = "scrollbar-thickness"
     )
 
-    val style = remember(pressed, dragged, focused, colors) {
+    val thickness = lerp(
+        ScrollbarDefaults.thickness,
+        ScrollbarDefaults.thicknessHighlight,
+        animationFraction.value
+    )
+    val style = remember(thickness, pressed, dragged, focused, colors) {
         ScrollbarStyle(
-            // Fixed highlight thickness — track alpha animates separately.
-            thickness = ScrollbarDefaults.thicknessHighlight,
+            thickness = thickness,
             unhoverColor = colors.contentColor,
             hoverColor = if (pressed || dragged || focused) {
                 colors.contentColorPressed
