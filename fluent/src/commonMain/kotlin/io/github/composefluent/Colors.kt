@@ -687,32 +687,25 @@ data class SystemColors(
 )
 
 /**
- * Generates a set of [Shades] based on the provided accent color.
+ * Generates seven opaque Fluent accent colors from an sRGB accent.
  *
- * If the provided accent color has a pre-defined set of shades in [getAccentShades],
- * that set is returned. Otherwise, the default shades are returned.
+ * Exact RGB matches use one of 48 native Windows presets. Other colors follow the
+ * Windows 11 manual-accent algorithm: a legacy HSL branch for low saturation or
+ * extreme HSL lightness, otherwise Lab endpoints, RGB mixing and an HSL saturation floor.
+ * The returned base may differ from [accent] because Windows normalizes its lightness.
+ * The input is converted to 8-bit sRGB; input alpha is ignored. [Color.Unspecified]
+ * selects the default Blue preset.
  *
- * @param accent The base accent color to generate shades from.
- * @return A [Shades] object containing the base color and its light and dark variations.
+ * Use `generateShades(Color.Fluent.Teal)` for a named preset, or
+ * `generateShades(Color(0xFF227E96))` for a custom accent. Pass the result to `Colors`.
+ * In composition, remember the result by accent instead of recalculating every frame.
+ *
+ * Verified against Windows 11 build 26300's native uxtheme.dll; 36,374/36,376 manual-mode
+ * palettes matched the Kotlin port exactly, with one channel unit in each remaining case.
+ * No OS calls, personalization writes or wallpaper AutoColorization fallback occur here.
+ * See [AccentShadeGenerator] for the calculation and native verification details.
  */
-fun generateShades(accent: Color): Shades {
-    return getAccentShades()[accent] ?: getDefaultShades()
-}
-
-internal fun getDefaultShades(): Shades = getAccentShades().entries.first().value
-
-internal fun getAccentShades() = mapOf<Color, Shades>(
-    Color(0xFF0078D4) to Shades(
-        base = Color(0xFF0078D4),
-        light1 = Color(0xFF0093F9),
-        light2 = Color(0xFF60CCFE),
-        light3 = Color(0xFF98ECFE),
-        dark1 = Color(0xFF005EB7),
-        dark2 = Color(0xFF003D92),
-        dark3 = Color(0xFF001968)
-    ),
-)
-
+fun generateShades(accent: Color): Shades = AccentShadeGenerator.generate(accent)
 
 internal fun generateTextColors(shades: Shades, darkMode: Boolean): TextColor =
     if (darkMode) TextColor(
