@@ -29,7 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import io.github.composefluent.animation.FluentDuration
 import io.github.composefluent.animation.FluentEasing
 import kotlinx.coroutines.delay
@@ -68,16 +76,17 @@ internal actual fun PlatformScrollBar(
         }
     }
 
-    // Keep State; avoid per-frame ScrollbarStyle allocation / composition from thickness lerp.
     val animationFraction = animateFloatAsState(
         targetValue = if (isThicknessHighLight) 1f else 0f,
         animationSpec = tween(FluentDuration.ShortDuration, easing = FluentEasing.FastInvokeEasing),
         label = "scrollbar-thickness"
     )
 
-    val style = remember(pressed, dragged, focused, colors) {
+    val thumbShape = remember(isVertical, animationFraction) {
+        ScrollbarThumbShape(isVertical, animationFraction)
+    }
+    val style = remember(thumbShape, pressed, dragged, focused, colors) {
         ScrollbarStyle(
-            // Fixed highlight thickness — track alpha animates separately.
             thickness = ScrollbarDefaults.thicknessHighlight,
             unhoverColor = colors.contentColor,
             hoverColor = if (pressed || dragged || focused) {
@@ -86,7 +95,7 @@ internal actual fun PlatformScrollBar(
                 colors.contentColorHovered
             },
             hoverDurationMillis = FluentDuration.ShortDuration,
-            shape = ScrollbarDefaults.shape,
+            shape = thumbShape,
             minimalHeight = 16.dp
         )
     }
@@ -177,6 +186,26 @@ internal actual fun PlatformScrollBar(
             )
             Spacer(Modifier.width(2.dp))
         }
+    }
+}
+
+// Foundation observes snapshot reads in a background shape and invalidates only its drawing.
+private class ScrollbarThumbShape(
+    private val isVertical: Boolean,
+    private val animationFraction: State<Float>
+) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val fullThickness = if (isVertical) size.width else size.height
+        val idleThickness = with(density) { ScrollbarDefaults.thickness.toPx() }
+        val thickness = lerp(idleThickness.coerceAtMost(fullThickness), fullThickness, animationFraction.value)
+        val inset = (fullThickness - thickness) / 2f
+        val bounds = if (isVertical) {
+            Rect(inset, 0f, size.width - inset, size.height)
+        } else {
+            Rect(0f, inset, size.width, size.height - inset)
+        }
+
+        return Outline.Rounded(RoundRect(bounds, CornerRadius(bounds.minDimension / 2f)))
     }
 }
 
